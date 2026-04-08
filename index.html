@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAR DESIGN BOARD — From Scratch</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@300;400;600&family=Playfair+Display:ital@1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a08;
+    --surface: #111110;
+    --surface2: #1a1a17;
+    --border: #2a2a25;
+    --accent: #e8c84a;
+    --accent2: #c0392b;
+    --accent3: #2ecc71;
+    --text: #e8e8e0;
+    --muted: #6a6a5a;
+    --dim: #3a3a30;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  header {
+    padding: 48px 40px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    gap: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  header::after {
+    content: 'Ω';
+    font-family: 'Bebas Neue';
+    font-size: 400px;
+    color: rgba(232, 200, 74, 0.03);
+    position: absolute;
+    right: -40px;
+    top: -80px;
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .header-tag {
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-transform: uppercase;
+    border: 1px solid var(--accent);
+    padding: 3px 8px;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    font-family: 'Bebas Neue';
+    font-size: clamp(48px, 8vw, 96px);
+    letter-spacing: 4px;
+    line-height: 0.9;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .header-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 12px;
+  }
+
+  .header-right {
+    margin-left: auto;
+    text-align: right;
+    padding-bottom: 8px;
+  }
+
+  .header-stat {
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .header-stat strong {
+    color: var(--accent);
+    font-size: 18px;
+    display: block;
+    font-family: 'Bebas Neue';
+    letter-spacing: 2px;
+  }
+
+  /* NAV TABS */
+  .tab-nav {
+    display: flex;
+    gap: 0;
+    padding: 0 40px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab-nav::-webkit-scrollbar { display: none; }
+
+  .tab-btn {
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 16px 20px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+  }
+
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* MAIN CONTENT */
+  .main { padding: 40px; }
+
+  .section { display: none; animation: fadeIn 0.3s ease; }
+  .section.active { display: block; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .section-title {
+    font-family: 'Bebas Neue';
+    font-size: 32px;
+    letter-spacing: 3px;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .section-desc {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 32px;
+    font-style: italic;
+    font-family: 'Playfair Display';
+  }
+
+  /* GRID LAYOUTS */
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+
+  /* CARD */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px;
+    position: relative;
+    transition: border-color 0.2s, transform 0.2s;
+  }
+
+  .card:hover {
+    border-color: var(--dim);
+    transform: translateY(-2px);
+  }
+
+  .card-icon {
+    font-size: 28px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .card-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+
+  .card-title {
+    font-family: 'Bebas Neue';
+    font-size: 22px;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+
+  .card-body {
+    font-size: 11px;
+    line-height: 1.7;
+    color: #b0b09a;
+  }
+
+  .card-num {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    font-size: 9px;
+    color: var(--dim);
+    letter-spacing: 2px;
+  }
+
+  /* VALUE TAG */
+  .val-tag {
+    display: inline-block;
+    background: rgba(232, 200, 74, 0.08);
+    border: 1px solid rgba(232, 200, 74, 0.3);
+    color: var(--accent);
+    font-size: 9px;
+    letter-spacing: 1px;
+    padding: 2px 7px;
+    margin: 4px 4px 0 0;
+    font-weight: 600;
+  }
+
+  .val-tag.green {
+    background: rgba(46, 204, 113, 0.08);
+    border-color: rgba(46, 204, 113, 0.3);
+    color: var(--accent3);
+  }
+
+  .val-tag.red {
+    background: rgba(192, 57, 43, 0.08);
+    border-color: rgba(192, 57, 43, 0.3);
+    color: var(--accent2);
+  }
+
+  /* FRICTION METER */
+  .friction-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .friction-row:last-child { border-bottom: none; }
+
+  .fr-label {
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--text);
+    width: 180px;
+    flex-shrink: 0;
+  }
+
+  .fr-mu {
+    font-family: 'Bebas Neue';
+    font-size: 18px;
+    letter-spacing: 1px;
+    width: 70px;
+    flex-shrink: 0;
+    color: var(--accent);
+  }
+
+  .fr-bar-wrap {
+    flex: 1;
+    height: 6px;
+    background: var(--border);
+    position: relative;
+  }
+
+  .fr-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent2), var(--accent));
+    transition: width 1s ease;
+  }
+
+  .fr-note {
+    font-size: 9px;
+    color: var(--muted);
+    width: 140px;
+    flex-shrink: 0;
+    text-align: right;
+    letter-spacing: 0.5px;
+  }
+
+  /* PERFORMANCE TABLE */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+
+  thead tr {
+    border-bottom: 1px solid var(--accent);
+  }
+
+  th {
+    text-align: left;
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding: 10px 12px;
+    font-weight: 400;
+  }
+
+  td {
+    padding: 12px 12px;
+    border-bottom: 1px solid var(--border);
+    color: #b0b09a;
+    vertical-align: top;
+    line-height: 1.5;
+  }
+
+  tr:hover td { background: var(--surface2); }
+
+  td.mono-val {
+    font-family: 'Bebas Neue';
+    font-size: 16px;
+    letter-spacing: 1px;
+    color: var(--text);
+  }
+
+  td.highlight { color: var(--accent); font-weight: 600; }
+  td.good { color: var(--accent3); }
+  td.warn { color: #e67e22; }
+
+  /* BUILD STAGES */
+  .stage {
+    display: flex;
+    gap: 24px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  .stage:last-child { border-bottom: none; }
+
+  .stage-num {
+    font-family: 'Bebas Neue';
+    font-size: 48px;
+    color: var(--dim);
+    line-height: 1;
+    width: 60px;
+    flex-shrink: 0;
+    letter-spacing: 2px;
+  }
+
+  .stage-content { flex: 1; }
+
+  .stage-title {
+    font-family: 'Bebas Neue';
+    font-size: 20px;
+    letter-spacing: 2px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+
+  .stage-body {
+    font-size: 11px;
+    line-height: 1.8;
+    color: #b0b09a;
+  }
+
+  .stage-tags { margin-top: 10px; }
+
+  /* DIVIDER */
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 32px 0;
+  }
+
+  .subsection-title {
+    font-family: 'Bebas Neue';
+    font-size: 18px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    margin-top: 32px;
+  }
+
+  /* SPEC BLOCK */
+  .spec-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    padding: 16px 20px;
+    margin-bottom: 12px;
+  }
+
+  .spec-block.green { border-left-color: var(--accent3); }
+  .spec-block.red { border-left-color: var(--accent2); }
+
+  .spec-title {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .spec-val {
+    font-family: 'Bebas Neue';
+    font-size: 28px;
+    letter-spacing: 2px;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .spec-desc { font-size: 11px; color: #8a8a7a; line-height: 1.6; }
+
+  /* TWO COL */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+
+  /* FOOTER LINE */
+  .footer {
+    padding: 24px 40px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-top: 40px;
+  }
+
+  /* BLUEPRINT CAR DIAGRAM */
+  .diagram-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 24px;
+    margin-bottom: 24px;
+    text-align: center;
+  }
+
+  .diagram-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 12px;
+  }
+
+  svg.car-svg { max-width: 100%; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="header-tag">Engineering Reference</div>
+    <h1>CAR <span>DESIGN</span><br>BOARD</h1>
+    <div class="header-sub">From Scratch — Components · Friction · Performance Values</div>
+  </div>
+  <div class="header-right">
+    <div class="header-stat"><strong>30,000+</strong> Parts in avg. vehicle</div>
+    <div class="header-stat"><strong>μ 0.01–0.8</strong> Friction range</div>
+    <div class="header-stat"><strong>12 Stages</strong> Build sequence</div>
+  </div>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" onclick="showTab('overview')">Overview</button>
+  <button class="tab-btn" onclick="showTab('components')">Components</button>
+  <button class="tab-btn" onclick="showTab('friction')">Friction & Stiction</button>
+  <button class="tab-btn" onclick="showTab('performance')">Performance Values</button>
+  <button class="tab-btn" onclick="showTab('build')">Build Sequence</button>
+</nav>
+
+<main class="main">
+
+  <!-- OVERVIEW -->
+  <section id="overview" class="section active">
+    <div class="section-title">The Architecture of Motion</div>
+    <div class="section-desc">Every car is a symphony of forces, materials, and precision tolerances working in concert.</div>
+
+    <div class="diagram-wrap">
+      <!-- Blueprint-style SVG car diagram -->
+      <svg class="car-svg" viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+            <path d="M0,0 L6,3 L0,6 Z" fill="#e8c84a" opacity="0.7"/>
+          </marker>
+        </defs>
+        <!-- Blueprint grid -->
+        <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+          <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#1e1e18" stroke-width="1"/>
+        </pattern>
+        <rect width="800" height="300" fill="url(#grid)"/>
+
+        <!-- Car body outline -->
+        <path d="M 80,200 L 80,170 L 140,130 L 220,115 L 350,110 L 480,115 L 560,130 L 630,160 L 680,170 L 700,200 Z"
+              fill="none" stroke="#e8c84a" stroke-width="1.5" opacity="0.8"/>
+        <!-- Roof -->
+        <path d="M 200,160 L 230,125 L 350,112 L 470,120 L 540,145 L 540,160 Z"
+              fill="rgba(232,200,74,0.05)" stroke="#e8c84a" stroke-width="1" opacity="0.6"/>
+        <!-- Windows -->
+        <path d="M 210,158 L 235,130 L 340,118 L 340,155 Z" fill="none" stroke="#6a6a5a" stroke-width="1"/>
+        <path d="M 345,118 L 460,122 L 460,155 L 345,155 Z" fill="none" stroke="#6a6a5a" stroke-width="1"/>
+        <path d="M 465,124 L 530,148 L 530,155 L 465,155 Z" fill="none" stroke="#6a6a5a" stroke-width="1"/>
+        <!-- Ground line -->
+        <line x1="40" y1="230" x2="760" y2="230" stroke="#2a2a25" stroke-width="1"/>
+        <!-- Wheels -->
+        <circle cx="185" cy="210" r="40" fill="none" stroke="#e8c84a" stroke-width="1.5" opacity="0.9"/>
+        <circle cx="185" cy="210" r="25" fill="none" stroke="#6a6a5a" stroke-width="1"/>
+        <circle cx="185" cy="210" r="5" fill="#e8c84a" opacity="0.6"/>
+        <circle cx="590" cy="210" r="40" fill="none" stroke="#e8c84a" stroke-width="1.5" opacity="0.9"/>
+        <circle cx="590" cy="210" r="25" fill="none" stroke="#6a6a5a" stroke-width="1"/>
+        <circle cx="590" cy="210" r="5" fill="#e8c84a" opacity="0.6"/>
+
+        <!-- Engine block hint -->
+        <rect x="90" y="160" width="80" height="35" fill="none" stroke="#c0392b" stroke-width="1" stroke-dasharray="3,3" opacity="0.7"/>
+
+        <!-- Suspension lines -->
+        <line x1="185" y1="170" x2="185" y2="200" stroke="#2ecc71" stroke-width="2" opacity="0.6"/>
+        <line x1="590" y1="170" x2="590" y2="200" stroke="#2ecc71" stroke-width="2" opacity="0.6"/>
+
+        <!-- Labels -->
+        <text x="130" y="152" fill="#c0392b" font-family="monospace" font-size="8" opacity="0.8">ENGINE</text>
+        <text x="380" y="108" fill="#e8c84a" font-family="monospace" font-size="8" opacity="0.8" text-anchor="middle">CHASSIS / UNIBODY</text>
+        <text x="185" y="258" fill="#2ecc71" font-family="monospace" font-size="8" opacity="0.8" text-anchor="middle">FRONT AXLE</text>
+        <text x="590" y="258" fill="#2ecc71" font-family="monospace" font-size="8" opacity="0.8" text-anchor="middle">REAR AXLE</text>
+        <text x="390" y="185" fill="#6a6a5a" font-family="monospace" font-size="7" text-anchor="middle">DRIVETRAIN</text>
+        <line x1="390" y1="188" x2="390" y2="200" stroke="#6a6a5a" stroke-width="1"/>
+
+        <!-- Force arrows -->
+        <line x1="390" y1="230" x2="390" y2="250" stroke="#e8c84a" stroke-width="1" marker-end="url(#arrow)" opacity="0.5"/>
+        <text x="390" y="265" fill="#6a6a5a" font-family="monospace" font-size="7" text-anchor="middle" opacity="0.7">WEIGHT (mg)</text>
+
+        <line x1="700" y1="185" x2="740" y2="185" stroke="#e8c84a" stroke-width="1" marker-end="url(#arrow)" opacity="0.5"/>
+        <text x="745" y="188" fill="#6a6a5a" font-family="monospace" font-size="7" opacity="0.7">THRUST</text>
+
+        <line x1="80" y1="185" x2="40" y2="185" stroke="#c0392b" stroke-width="1" marker-end="url(#arrow)" opacity="0.5"/>
+        <text x="5" y="188" fill="#6a6a5a" font-family="monospace" font-size="7" opacity="0.7">DRAG</text>
+      </svg>
+      <div class="diagram-label">Blueprint schematic — primary systems highlighted</div>
+    </div>
+
+    <div class="two-col">
+      <div>
+        <div class="subsection-title">Primary Systems</div>
+        <div class="spec-block">
+          <div class="spec-title">Powertrain</div>
+          <div class="spec-val">ENGINE + TRANSMISSION</div>
+          <div class="spec-desc">Converts fuel/electrical energy into rotational force (torque), transmitted through driveshafts to wheels.</div>
+        </div>
+        <div class="spec-block green">
+          <div class="spec-title">Chassis & Structure</div>
+          <div class="spec-val">UNIBODY OR BODY-ON-FRAME</div>
+          <div class="spec-desc">The load-bearing skeleton. Unibody (monocoque) integrates body and frame — lighter, stiffer, safer.</div>
+        </div>
+        <div class="spec-block red">
+          <div class="spec-title">Braking System</div>
+          <div class="spec-val">DISC + CALIPER + ABS</div>
+          <div class="spec-desc">Converts kinetic energy to heat via friction. ABS modulates pressure to prevent lockup.</div>
+        </div>
+      </div>
+      <div>
+        <div class="subsection-title">Key Design Tradeoffs</div>
+        <div class="friction-row">
+          <div class="fr-label">Weight vs. Stiffness</div>
+          <div class="fr-mu" style="color:var(--accent3)">High-B</div>
+          <div class="fr-bar-wrap"><div class="fr-bar" style="width:75%; background: linear-gradient(90deg,#2ecc71,#e8c84a)"></div></div>
+          <div class="fr-note">Carbon fiber ideal</div>
+        </div>
+        <div class="friction-row">
+          <div class="fr-label">Aerodynamics vs. Drag</div>
+          <div class="fr-mu" style="color:var(--accent)">Cd 0.28</div>
+          <div class="fr-bar-wrap"><div class="fr-bar" style="width:60%"></div></div>
+          <div class="fr-note">Avg sedan target</div>
+        </div>
+        <div class="friction-row">
+          <div class="fr-label">Suspension Stiffness</div>
+          <div class="fr-mu" style="color:var(--accent2)">Med</div>
+          <div class="fr-bar-wrap"><div class="fr-bar" style="width:50%; background:linear-gradient(90deg,var(--accent2),#e67e22)"></div></div>
+          <div class="fr-note">Comfort vs. handling</div>
+        </div>
+        <div class="friction-row">
+          <div class="fr-label">Power-to-Weight</div>
+          <div class="fr-mu" style="color:var(--accent3)">P/W</div>
+          <div class="fr-bar-wrap"><div class="fr-bar" style="width:85%; background:linear-gradient(90deg,#2ecc71,#e8c84a)"></div></div>
+          <div class="fr-note">Critical for acceleration</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMPONENTS -->
+  <section id="components" class="section">
+    <div class="section-title">Components & Parts</div>
+    <div class="section-desc">Anatomy of a modern automobile — every critical assembly, its role, and optimal specs.</div>
+
+    <div class="subsection-title">01 — Powertrain</div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="card-num">001</span>
+        <span class="card-icon">🔥</span>
+        <div class="card-label">Prime Mover</div>
+        <div class="card-title">Engine / Motor</div>
+        <div class="card-body">ICE: pistons compress air-fuel mixture, combustion pushes crankshaft. EV: permanent magnet motor, near-instant torque. Thermal efficiency: ICE ~35–42%, EV ~90%+.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Displacement: 1.0–6.0L</span>
+          <span class="val-tag green">EV: 100–1000kW</span>
+          <span class="val-tag">RPM: 6000–9000</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="card-num">002</span>
+        <span class="card-icon">⚙️</span>
+        <div class="card-label">Torque Multiplier</div>
+        <div class="card-title">Transmission</div>
+        <div class="card-body">Matches engine RPM to wheel speed via gear ratios. Manual, automatic (planetary gearset), CVT (belt), or single-speed (EV). Lower gears = more torque, higher gears = more speed.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Ratios: 3.5:1 to 0.6:1</span>
+          <span class="val-tag green">CVT efficiency: 88%</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="card-num">003</span>
+        <span class="card-icon">🔄</span>
+        <div class="card-label">Power Transfer</div>
+        <div class="card-title">Driveshaft & Axles</div>
+        <div class="card-body">Transfer rotational power from gearbox to wheels. CV (constant velocity) joints allow rotation at angles without vibration. Critical: must handle torque + bending loads simultaneously.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Material: Alloy steel</span>
+          <span class="val-tag">CV joint angle: ≤47°</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="subsection-title">02 — Chassis & Body</div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="card-num">004</span>
+        <span class="card-icon">🏗️</span>
+        <div class="card-label">Structural Core</div>
+        <div class="card-title">Unibody / Frame</div>
+        <div class="card-body">Monocoque unibody: pressed steel welded assembly — lighter, better crash distribution via crumple zones. Body-on-frame: ladder frame under body — heavier but stronger for towing/off-road.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">HSS steel: 500–1500 MPa</span>
+          <span class="val-tag green">CFRP: 70% lighter</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="card-num">005</span>
+        <span class="card-icon">🌀</span>
+        <div class="card-label">Ride Control</div>
+        <div class="card-title">Suspension System</div>
+        <div class="card-body">Isolates cabin from road imperfections while maintaining tire contact. MacPherson strut (front), double wishbone (sports), multi-link (rear). Spring rate + damping rate must be co-tuned.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Spring rate: 15–30 N/mm</span>
+          <span class="val-tag">Damping ratio: 0.25–0.4</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="card-num">006</span>
+        <span class="card-icon">🛞</span>
+        <div class="card-label">Road Interface</div>
+        <div class="card-title">Tires & Wheels</div>
+        <div class="card-body">The only contact patch with road (~credit card size per tire). Rubber compound hardness, tread pattern, inflation pressure all critically affect grip, wear, and fuel efficiency. Contact patch ≈ 100cm².</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Pressure: 32–35 PSI</span>
+          <span class="val-tag green">Wet μ: 0.5–0.8</span>
+          <span class="val-tag">Dry μ: 0.7–1.0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="subsection-title">03 — Braking & Steering</div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="card-num">007</span>
+        <span class="card-icon">🛑</span>
+        <div class="card-label">Kinetic Energy Dissipation</div>
+        <div class="card-title">Brake System</div>
+        <div class="card-body">Disc brakes: caliper squeezes pads against rotor, friction converts KE to heat. Ventilated rotors dissipate heat faster. EV: regenerative braking recovers 15–20% energy back to battery.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Rotor temp: up to 700°C</span>
+          <span class="val-tag green">Regen: 0.1–0.3g</span>
+          <span class="val-tag">Pad μ: 0.35–0.45</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="card-num">008</span>
+        <span class="card-icon">🎯</span>
+        <div class="card-label">Directional Control</div>
+        <div class="card-title">Steering System</div>
+        <div class="card-body">Rack-and-pinion converts rotational input to linear wheel movement. EPS (electric power steering) adds motor assist, variable ratio. Steering ratio: turns of wheel needed per degree of tire rotation.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Ratio: 12:1–20:1</span>
+          <span class="val-tag">Lock-to-lock: 2.5–3.5</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="card-num">009</span>
+        <span class="card-icon">💧</span>
+        <div class="card-label">Lubrication Network</div>
+        <div class="card-title">Oil & Cooling System</div>
+        <div class="card-body">Engine oil reduces metal-metal friction, dissipates heat. Viscosity grade critical: 0W-20 for fuel economy, 5W-40 for high-performance. Coolant maintains 85–95°C operating temperature.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Oil viscosity: 0W-20→20W-50</span>
+          <span class="val-tag green">Optimal temp: 90°C</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="subsection-title">04 — Electrical & Safety</div>
+    <div class="grid-3">
+      <div class="card">
+        <span class="card-num">010</span>
+        <span class="card-icon">⚡</span>
+        <div class="card-label">Electrical Backbone</div>
+        <div class="card-title">Wiring & ECU</div>
+        <div class="card-body">Modern cars: 2–4km of wiring, 50–150 ECUs (Electronic Control Units). CAN bus network coordinates all modules. Engine ECU controls fuel injection timing, ignition, turbo boost within milliseconds.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">CAN bus: 1Mbps</span>
+          <span class="val-tag">ECUs: 50–150 units</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="card-num">011</span>
+        <span class="card-icon">🛡️</span>
+        <div class="card-label">Passive Safety</div>
+        <div class="card-title">Crumple Zones & Airbags</div>
+        <div class="card-body">Crumple zones (front/rear) absorb crash energy over longer distance = lower peak deceleration on occupants. Airbags deploy in 30ms at ≥15km/h collision. Side sills are ultra-high-strength for cabin integrity.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Deploy time: 30ms</span>
+          <span class="val-tag red">HIC limit: ≤1000</span>
+        </div>
+      </div>
+      <div class="card">
+        <span class="card-num">012</span>
+        <span class="card-icon">🌬️</span>
+        <div class="card-label">Aerodynamic Shell</div>
+        <div class="card-title">Body Panels & Aero</div>
+        <div class="card-body">Steel, aluminum, or composites. Drag coefficient (Cd) targets 0.20–0.32 for production cars. Underbody diffusers and front splitters manage airflow. Roof shape critically affects Cd.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">Cd target: 0.20–0.32</span>
+          <span class="val-tag green">Best: Tesla 0.208</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FRICTION -->
+  <section id="friction" class="section">
+    <div class="section-title">Friction & Stiction</div>
+    <div class="section-desc">μ (mu) — the coefficient that governs everything from tire grip to bearing efficiency.</div>
+
+    <div class="two-col" style="margin-bottom:32px">
+      <div>
+        <div class="spec-block">
+          <div class="spec-title">Static Friction (Stiction)</div>
+          <div class="spec-val">μs = Fs / N</div>
+          <div class="spec-desc">Force needed to initiate motion. Always higher than kinetic friction. This is why tires grip better when not sliding — ABS exploits this by keeping tires just below slip threshold.</div>
+        </div>
+        <div class="spec-block green">
+          <div class="spec-title">Kinetic / Dynamic Friction</div>
+          <div class="spec-val">μk = Fk / N</div>
+          <div class="spec-desc">Friction during sliding/motion. Lower than static. Brake pad against rotor: μk ≈ 0.35–0.45. Locked wheel on asphalt: μk ≈ 0.6–0.7 (worse than rolling grip).</div>
+        </div>
+        <div class="spec-block red">
+          <div class="spec-title">Rolling Resistance</div>
+          <div class="spec-val">Crr = Fr / W</div>
+          <div class="spec-desc">Tire deformation (hysteresis) as it rolls. Optimal: minimize Crr for efficiency without sacrificing wet grip. Low-rolling-resistance tires: Crr ≈ 0.006–0.009.</div>
+        </div>
+      </div>
+      <div>
+        <div class="subsection-title" style="margin-top:0">Slip Angle & Grip Circle</div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-label">Cornering Physics</div>
+          <div class="card-title">Slip Angle</div>
+          <div class="card-body">The angle between tire heading and actual travel direction. Peak lateral grip occurs at 6–10° slip angle for most tires. Beyond this = oversteer/understeer. Race drivers operate right at this edge.</div>
+          <div style="margin-top:10px">
+            <span class="val-tag green">Peak: 6–10° slip</span>
+            <span class="val-tag">Limit: 15–20°</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">Traction Envelope</div>
+          <div class="card-title">Friction Circle</div>
+          <div class="card-body">A tire can only generate so much total force. Braking + cornering simultaneously reduces maximum available grip — the "friction circle" or "traction circle." Sports cars optimize weight distribution to balance this.</div>
+          <div style="margin-top:10px">
+            <span class="val-tag">Total μ: vector sum</span>
+            <span class="val-tag green">Race tire peak: 1.2–1.5μ</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="subsection-title">Friction Coefficient Reference — All Contact Pairs</div>
+    <div class="card" style="padding: 0 24px;">
+      <div class="friction-row">
+        <div class="fr-label">Dry asphalt × tire (static)</div>
+        <div class="fr-mu">0.9</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:90%"></div></div>
+        <div class="fr-note">Max grip — ideal condition</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Dry asphalt × tire (rolling)</div>
+        <div class="fr-mu">0.7</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:70%"></div></div>
+        <div class="fr-note">Normal driving</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Wet asphalt × tire</div>
+        <div class="fr-mu" style="color:#e67e22">0.45</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:45%; background:linear-gradient(90deg,var(--accent2),#e67e22)"></div></div>
+        <div class="fr-note">Rain — braking distance ×2</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Ice × tire (low temp)</div>
+        <div class="fr-mu" style="color:var(--accent2)">0.08</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:8%; background:var(--accent2)"></div></div>
+        <div class="fr-note">Extremely hazardous</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Race slick × dry track</div>
+        <div class="fr-mu" style="color:var(--accent3)">1.5</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:100%; background:linear-gradient(90deg,#2ecc71,var(--accent))"></div></div>
+        <div class="fr-note">F1 / motorsport spec</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Brake pad × steel rotor</div>
+        <div class="fr-mu">0.40</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:40%"></div></div>
+        <div class="fr-note">Semi-metallic compound</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Engine bearing (oil film)</div>
+        <div class="fr-mu" style="color:var(--accent3)">0.002</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:2%; background:var(--accent3)"></div></div>
+        <div class="fr-note">Hydrodynamic lubrication</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Ball bearing (unlubed)</div>
+        <div class="fr-mu">0.10</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:10%"></div></div>
+        <div class="fr-note">Wheel hub bearing</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Ball bearing (lubricated)</div>
+        <div class="fr-mu" style="color:var(--accent3)">0.001</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:1%; background:var(--accent3)"></div></div>
+        <div class="fr-note">PTFE/ceramic target</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Clutch disc × flywheel</div>
+        <div class="fr-mu">0.30</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:30%"></div></div>
+        <div class="fr-note">Dry organic material</div>
+      </div>
+      <div class="friction-row">
+        <div class="fr-label">Piston ring × cylinder wall</div>
+        <div class="fr-mu" style="color:var(--accent3)">0.05</div>
+        <div class="fr-bar-wrap"><div class="fr-bar" style="width:5%; background:var(--accent3)"></div></div>
+        <div class="fr-note">DLC coating + oil</div>
+      </div>
+    </div>
+
+    <div class="subsection-title">Optimal Stickiness — Where to WANT friction vs. AVOID it</div>
+    <div class="grid-2">
+      <div class="spec-block green">
+        <div class="spec-title">✅ Maximize Friction Here</div>
+        <div class="spec-desc" style="font-size:12px; line-height:1.9">
+          <strong style="color:var(--accent3)">Tire–road contact:</strong> Higher μ = shorter braking, better cornering<br>
+          <strong style="color:var(--accent3)">Brake pad–rotor:</strong> μ 0.35–0.5, consistent with heat<br>
+          <strong style="color:var(--accent3)">Clutch engagement:</strong> Smooth, controlled slip during launch<br>
+          <strong style="color:var(--accent3)">Engine mounts:</strong> Damping NVH vibration transfer
+        </div>
+      </div>
+      <div class="spec-block red">
+        <div class="spec-title">❌ Minimize Friction Here</div>
+        <div class="spec-desc" style="font-size:12px; line-height:1.9">
+          <strong style="color:var(--accent2)">Engine bearings:</strong> Target μ &lt;0.005 — every mW counts<br>
+          <strong style="color:var(--accent2)">Piston rings:</strong> DLC coating + honeycombed cylinder bore<br>
+          <strong style="color:var(--accent2)">Transmission gears:</strong> Oil bath, μ &lt;0.01 in mesh<br>
+          <strong style="color:var(--accent2)">Aerodynamic drag:</strong> Cd × frontal area = parasitic load
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PERFORMANCE VALUES -->
+  <section id="performance" class="section">
+    <div class="section-title">Performance Values</div>
+    <div class="section-desc">The numbers that define how a car feels, performs, and consumes — efficiency and dynamics.</div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Parameter</th>
+          <th>Value / Range</th>
+          <th>Optimal Target</th>
+          <th>Why It Matters</th>
+          <th>Category</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="highlight">Power-to-Weight Ratio</td><td class="mono-val">50–1000 kW/t</td><td class="good">&gt;200 kW/t (sport)</td><td>Primary determinant of acceleration ability</td><td><span class="val-tag">Dynamics</span></td></tr>
+        <tr><td class="highlight">Drag Coefficient (Cd)</td><td class="mono-val">0.20–0.50</td><td class="good">&lt;0.25</td><td>Reduces aerodynamic resistance at speed; critical for EV range</td><td><span class="val-tag">Aero</span></td></tr>
+        <tr><td class="highlight">Compression Ratio (ICE)</td><td class="mono-val">8:1 – 14:1</td><td class="good">11:1–13:1 (NA)</td><td>Higher = more thermal efficiency; limited by knock</td><td><span class="val-tag">Engine</span></td></tr>
+        <tr><td class="highlight">Thermal Efficiency</td><td class="mono-val">25–42%</td><td class="good">&gt;40% (Atkinson)</td><td>% of fuel energy converted to work; rest is heat loss</td><td><span class="val-tag">Engine</span></td></tr>
+        <tr><td class="highlight">Weight Distribution</td><td class="mono-val">40/60 – 60/40</td><td class="good">50/50 F/R</td><td>Balanced grip front-rear; affects oversteer/understeer tendency</td><td><span class="val-tag">Dynamics</span></td></tr>
+        <tr><td class="highlight">Center of Gravity Height</td><td class="mono-val">450–600mm</td><td class="good">&lt;450mm (sport)</td><td>Lower CoG = less body roll, better cornering speed</td><td><span class="val-tag">Dynamics</span></td></tr>
+        <tr><td class="highlight">Braking Distance (100→0)</td><td class="mono-val">30–50m</td><td class="good">&lt;34m</td><td>ABS + tire compound primary variables</td><td><span class="val-tag">Safety</span></td></tr>
+        <tr><td class="highlight">Lateral G (cornering)</td><td class="mono-val">0.8–1.5g</td><td class="good">&gt;1.0g (sport)</td><td>Measures cornering capability; limited by tire μ and suspension</td><td><span class="val-tag">Dynamics</span></td></tr>
+        <tr><td class="highlight">Rolling Resistance (Crr)</td><td class="mono-val">0.008–0.015</td><td class="good">≤0.008</td><td>Low Crr = better fuel/range efficiency; low friction tires</td><td><span class="val-tag">Efficiency</span></td></tr>
+        <tr><td class="highlight">Transmission Efficiency</td><td class="mono-val">85–98%</td><td class="good">&gt;95% (EV single spd)</td><td>% of engine power reaching wheels; gearbox friction losses</td><td><span class="val-tag">Efficiency</span></td></tr>
+        <tr><td class="highlight">BSFC (ICE engines)</td><td class="mono-val">200–350 g/kWh</td><td class="good">&lt;220 g/kWh</td><td>Brake Specific Fuel Consumption — lower = more fuel efficient</td><td><span class="val-tag">Engine</span></td></tr>
+        <tr><td class="highlight">Natural Frequency (suspension)</td><td class="mono-val">0.5–2.5 Hz</td><td class="good">1.0–1.5 Hz</td><td>Sprung mass oscillation rate; lower = softer, higher = sportier</td><td><span class="val-tag">Suspension</span></td></tr>
+        <tr><td class="highlight">Damping Ratio (ζ)</td><td class="mono-val">0.2–0.7</td><td class="good">0.3–0.4</td><td>Controls oscillation decay; underdamped bouncy, overdamped harsh</td><td><span class="val-tag">Suspension</span></td></tr>
+        <tr><td class="highlight">Tire Contact Patch</td><td class="mono-val">60–150 cm²</td><td class="good">Max for grip</td><td>Larger = more grip; wider tires, correct inflation pressure critical</td><td><span class="val-tag">Tires</span></td></tr>
+        <tr><td class="highlight">EV Battery Energy Density</td><td class="mono-val">150–300 Wh/kg</td><td class="good">&gt;250 Wh/kg</td><td>Higher = more range per kg of battery; solid-state targets 500+</td><td><span class="val-tag">EV</span></td></tr>
+        <tr><td class="highlight">Regenerative Brake Recovery</td><td class="mono-val">10–30%</td><td class="good">&gt;25%</td><td>% of kinetic energy recovered as electricity during deceleration</td><td><span class="val-tag">EV</span></td></tr>
+      </tbody>
+    </table>
+
+    <hr class="divider">
+
+    <div class="subsection-title">Performance Benchmarks by Class</div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-label">Economy / Daily</div>
+        <div class="card-title">Efficiency Target</div>
+        <div class="card-body">Primary goal: lowest Crr, best BSFC, Cd &lt;0.29. Power-to-weight 50–100 kW/t. Suspension tuned for comfort (ζ ≈ 0.35). Fuel consumption &lt;6L/100km or range &gt;400km EV.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag green">Cd: 0.22–0.28</span>
+          <span class="val-tag">0–100: 10–14s</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Sports / Performance</div>
+        <div class="card-title">Dynamics Target</div>
+        <div class="card-body">Balance power-to-weight (&gt;200 kW/t) with CoG &lt;470mm. Stiff suspension (ζ ≈ 0.5), lateral G &gt;1.0. Wide tires for grip. 50/50 weight distribution ideal. Braking &lt;35m.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag">P/W: &gt;200 kW/t</span>
+          <span class="val-tag green">0–100: 4–6s</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Race / Track</div>
+        <div class="card-title">Maximum Limit</div>
+        <div class="card-body">Every parameter pushed to physical limits. Downforce &gt; weight at speed (negative Cd effective lift). Slick tires μ 1.5. Carbon ceramic brakes (900°C rated). Power-to-weight 500–1000 kW/t.</div>
+        <div style="margin-top:12px">
+          <span class="val-tag red">Lateral G: 4–6g (F1)</span>
+          <span class="val-tag green">0–100: &lt;2.5s</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BUILD SEQUENCE -->
+  <section id="build" class="section">
+    <div class="section-title">Build Sequence</div>
+    <div class="section-desc">From concept to rolling chassis — the canonical engineering sequence for designing a car from scratch.</div>
+
+    <div class="stage">
+      <div class="stage-num">01</div>
+      <div class="stage-content">
+        <div class="stage-title">Concept Definition & Package Layout</div>
+        <div class="stage-body">Define vehicle class, powertrain type (ICE/EV/hybrid), seating capacity, target performance. Create a "package layout" — a dimensionally accurate 2D drawing showing all major component positions: engine, passengers, fuel tank/battery, wheels. This governs everything downstream. Determines wheelbase, track width, overhang ratios.</div>
+        <div class="stage-tags">
+          <span class="val-tag">Wheelbase target</span>
+          <span class="val-tag">Powertrain position</span>
+          <span class="val-tag">CoG height estimate</span>
+          <span class="val-tag green">Output: Package drawing</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">02</div>
+      <div class="stage-content">
+        <div class="stage-title">Structural Architecture — Chassis Design</div>
+        <div class="stage-body">Design unibody or frame using FEA (Finite Element Analysis). Define load paths for crash, torsion, and bending. Specify material grades: standard steel vs. AHSS vs. UHSS vs. aluminum vs. CFRP. Target torsional stiffness ≥20,000 Nm/degree for sports cars, ≥10,000 for economy. Design crumple zones with progressive crush characteristics.</div>
+        <div class="stage-tags">
+          <span class="val-tag">Torsional stiffness: Nm/°</span>
+          <span class="val-tag">FEA crash simulation</span>
+          <span class="val-tag green">Material: AHSS + UHSS mix</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">03</div>
+      <div class="stage-content">
+        <div class="stage-title">Suspension Geometry & Kinematics</div>
+        <div class="stage-body">Define suspension type front and rear. Plot roll center height, camber gain curves, scrub radius, caster angle. Front: MacPherson strut (packaging efficient), double wishbone (performance). Rear: multi-link (best kinematics), torsion beam (cost). Set spring rates based on sprung mass. Target natural frequency 1.0–1.5 Hz. Model bump/droop travel.</div>
+        <div class="stage-tags">
+          <span class="val-tag">Roll center height</span>
+          <span class="val-tag">Camber curve</span>
+          <span class="val-tag">Spring rate Kn/mm</span>
+          <span class="val-tag green">Damping ratio 0.3–0.4</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">04</div>
+      <div class="stage-content">
+        <div class="stage-title">Powertrain Integration & Driveline Routing</div>
+        <div class="stage-body">Select or design engine/motor. Determine transmission type, gear ratios (using acceleration and top speed targets). Route driveshafts, accounting for CV joint angles. Define cooling system routing: radiator placement, coolant paths. For EV: battery placement (floor preferred for low CoG), motor controller, power electronics packaging.</div>
+        <div class="stage-tags">
+          <span class="val-tag">Final drive ratio</span>
+          <span class="val-tag">CV joint angle &lt;47°</span>
+          <span class="val-tag green">EV: Battery floor mount</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">05</div>
+      <div class="stage-content">
+        <div class="stage-title">Aerodynamic Styling & CFD</div>
+        <div class="stage-body">Exterior surfacing defines Cd, lift/downforce balance, and cooling airflow. Run CFD (Computational Fluid Dynamics) early. Key targets: front splitter manages underbody airflow. Underbody diffuser extracts low-pressure air. C-pillar angle affects rear wake. Wind tunnel validation at 80%+ scale model. Target Cd appropriate to vehicle class.</div>
+        <div class="stage-tags">
+          <span class="val-tag">CFD iterations</span>
+          <span class="val-tag">Wind tunnel 80% scale</span>
+          <span class="val-tag green">Target Cd ≤ 0.28</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">06</div>
+      <div class="stage-content">
+        <div class="stage-title">Braking System Specification</div>
+        <div class="stage-body">Size rotors based on vehicle weight, target braking deceleration (0.9–1.2g), and heat capacity. Front bias typically 70/30. Specify pad compound: organic (quiet, low μ), semi-metallic (balanced), full metallic (high temp). For performance: ventilated rotors, 4–6 piston fixed calipers. Integrate ABS/ESC calibration targets.</div>
+        <div class="stage-tags">
+          <span class="val-tag">Decel target: 0.9–1.2g</span>
+          <span class="val-tag">Bias: 70/30 F/R</span>
+          <span class="val-tag green">Rotor material: Cast iron/CCM</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">07</div>
+      <div class="stage-content">
+        <div class="stage-title">Electrical Architecture & ECU Network</div>
+        <div class="stage-body">Define CAN bus topology, ECU count and locations. Map sensor networks (wheel speed, O2, MAP, throttle, IMU). Design wiring harness with cross-section sizing per current load. Specify 12V/48V/HV architecture. Integrate ADAS sensors (cameras, radar, LiDAR) with data fusion paths. Modern cars: 100M+ lines of software code.</div>
+        <div class="stage-tags">
+          <span class="val-tag">CAN/LIN bus</span>
+          <span class="val-tag">Sensor fusion</span>
+          <span class="val-tag green">2–4km wiring harness</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">08</div>
+      <div class="stage-content">
+        <div class="stage-title">NVH Engineering (Noise, Vibration, Harshness)</div>
+        <div class="stage-body">Identify and suppress noise/vibration paths. Engine mounts isolate powertrain vibration — rubber (budget) vs. hydraulic (luxury). Acoustic glass, door seals, underbody soundproofing. Target cabin noise &lt;68 dB at highway speed. Modal analysis ensures no structural resonance at common frequencies. EV: higher NVH challenge due to absence of masking engine noise.</div>
+        <div class="stage-tags">
+          <span class="val-tag">Cabin: &lt;68 dB highway</span>
+          <span class="val-tag">Hydraulic mounts</span>
+          <span class="val-tag green">Modal analysis</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">09</div>
+      <div class="stage-content">
+        <div class="stage-title">Prototype Build & Mule Testing</div>
+        <div class="stage-body">Build "mule" vehicles — existing platforms carrying new powertrains/systems for early validation. Then full prototype (P1) builds. Test: powertrain durability (100,000km equivalent), crash testing (frontal, side, pole, rollover), thermal extremes (-40°C to +50°C), high-altitude, high-speed endurance. Clock typically 3–5 million km total fleet.</div>
+        <div class="stage-tags">
+          <span class="val-tag red">Crash: 5-star NCAP target</span>
+          <span class="val-tag">Durability: 5M km fleet</span>
+          <span class="val-tag green">Climate: -40°C to +50°C</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">10</div>
+      <div class="stage-content">
+        <div class="stage-title">Calibration — Chassis, Powertrain & ADAS</div>
+        <div class="stage-body">The final 20% that makes or breaks perceived quality. Tune suspension damping at the Nürburgring or equivalent. Map ECU fuel and spark tables across full RPM/load range. Calibrate ABS/ESC intervention thresholds. Tune EPS feel (weighting vs. speed). Dial in regenerative braking blend point (friction + regen transition must be imperceptible).</div>
+        <div class="stage-tags">
+          <span class="val-tag">Nürburgring tuning</span>
+          <span class="val-tag">ECU mapping</span>
+          <span class="val-tag green">Regen blend calibration</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">11</div>
+      <div class="stage-content">
+        <div class="stage-title">Homologation & Regulatory Compliance</div>
+        <div class="stage-body">Submit to crash testing bodies (NHTSA, Euro NCAP, IIHS). Emissions certification (WLTP, EPA, CARB). Electromagnetic compatibility (EMC) testing — every ECU must not interfere. Pedestrian safety (front-end geometry, hood structure). Type approval for each market. Takes 18–24 months and millions of dollars.</div>
+        <div class="stage-tags">
+          <span class="val-tag red">NCAP / IIHS 5-star</span>
+          <span class="val-tag">WLTP emissions</span>
+          <span class="val-tag">EMC certification</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="stage-num">12</div>
+      <div class="stage-content">
+        <div class="stage-title">Production Engineering & Launch</div>
+        <div class="stage-body">Design for Manufacturing (DFM) — simplify assembly sequence, minimize part count, ensure weld access. Set manufacturing tolerances (GD&T). Validate with pre-production builds. Commission stamping dies, body shop tooling, assembly line. Start of Production (SOP) typically 4–7 years after program launch for a full-size automaker.</div>
+        <div class="stage-tags">
+          <span class="val-tag green">DFM optimization</span>
+          <span class="val-tag">GD&T tolerances</span>
+          <span class="val-tag">SOP: 4–7 years total</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <span>Car Design Board © Engineering Reference</span>
+  <span>All values indicative — verify against specific application</span>
+  <span>v1.0 — 2026</span>
+</footer>
+
+<script>
+  function showTab(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.target.classList.add('active');
+  }
+
+  // Animate friction bars on load
+  window.addEventListener('load', () => {
+    document.querySelectorAll('.fr-bar').forEach(bar => {
+      const w = bar.style.width;
+      bar.style.width = '0%';
+      setTimeout(() => { bar.style.width = w; }, 200);
+    });
+  });
+</script>
+</body>
+</html>
